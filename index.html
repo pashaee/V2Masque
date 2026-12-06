@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>V2ray+Masque (Config.json)</title>
+    <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.0.0/Vazirmatn-font-face.css" rel="stylesheet" type="text/css" />
+    <style>
+        :root {
+            --bg-color: #121212;
+            --container-bg: #1e1e1e;
+            --text-color: #e0e0e0;
+            --primary-color: #bb86fc;
+            --primary-hover: #9e67e3;
+            --input-bg: #2d2d2d;
+            --border-color: #3d3d3d;
+            --success-color: #03dac6;
+            --error-color: #ff5252;
+            --warning-color: #ff9800;
+        }
+
+        * { font-family: 'Vazirmatn', Tahoma, sans-serif !important; }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .container {
+            background-color: var(--container-bg);
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+            width: 100%;
+            max-width: 700px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            box-sizing: border-box;
+        }
+
+        h1 { text-align: center; margin: 0; font-size: 1.3rem; font-weight: 500; color: #ffffff; letter-spacing: 0.5px; }
+
+        textarea {
+            width: 100%;
+            background-color: var(--input-bg);
+            border: 1px solid var(--border-color);
+            color: var(--text-color);
+            border-radius: 8px;
+            padding: 15px;
+            font-size: 14px;
+            resize: vertical;
+            box-sizing: border-box;
+        }
+
+        textarea:focus { outline: none; border-color: var(--primary-color); }
+
+        #configInput {
+            min-height: 100px;
+            direction: ltr;
+            text-align: left;
+            unicode-bidi: plaintext;
+        }
+
+        #configInput::placeholder {
+            direction: rtl;
+            text-align: right;
+        }
+
+        #jsonOutput {
+            min-height: 300px;
+            white-space: pre-wrap;
+            direction: ltr;
+            text-align: left;
+            font-family: monospace !important;
+        }
+
+        button {
+            background-color: var(--primary-color);
+            color: #000;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.3s ease, opacity 0.2s ease;
+            width: 100%;
+        }
+
+        button:hover:not(:disabled) { background-color: var(--primary-hover); }
+        button:disabled { opacity: 0.6; cursor: not-allowed; }
+
+        .btn-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        #copyBtn { background-color: var(--success-color); }
+        #copyBtn:hover { background-color: #01bdae; }
+
+        .output-section { display: none; animation: fadeIn 0.5s ease; }
+        .label-title { font-size: 14px; margin-bottom: 8px; display: block; color: #aaa; }
+
+        .status-box {
+            padding: 10px;
+            border-radius: 6px;
+            margin: 10px 0;
+            font-size: 13px;
+            text-align: center;
+        }
+        .status-box.loading {
+            background-color: rgba(255, 152, 0, 0.1);
+            border: 1px solid var(--warning-color);
+            color: var(--warning-color);
+        }
+        .status-box.success {
+            background-color: rgba(3, 218, 198, 0.1);
+            border: 1px solid var(--success-color);
+            color: var(--success-color);
+        }
+        .status-box.error {
+            background-color: rgba(255, 82, 82, 0.1);
+            border: 1px solid var(--error-color);
+            color: var(--error-color);
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @media (max-width: 600px) {
+            body { padding: 10px; }
+            .container { padding: 20px 15px; gap: 15px; }
+            h1 { font-size: 1.1rem; }
+            textarea { padding: 12px; font-size: 13px; }
+            button { font-size: 14px; padding: 10px 15px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>تبدیل لینک V2Ray به V2ray+Masque</h1>
+
+        <div>
+            <label class="label-title" for="configInput">لینک کانفیگ خود را وارد کنید (vless ws / vmess):</label>
+            <textarea id="configInput" placeholder="لینک کانفیگ خود را اینجا جای‌گذاری کنید..."></textarea>
+        </div>
+
+        <button id="convertBtn">تبدیل اکانت</button>
+
+        <div class="output-section" id="outputContainer">
+            <label class="label-title" for="jsonOutput">خروجی JSON (config.json):</label>
+            <textarea id="jsonOutput" readonly></textarea>
+            <div class="btn-group">
+                <button id="copyBtn">کپی محتوای کانفیگ</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // API endpoints for WARP MASQUE
+        const MASQUE_APIS = [
+            "https://masque.configwireguard.workers.dev/",
+            "https://masque.configwireguard2.workers.dev/",
+            "https://masque.configwireguard3.workers.dev/",
+            "https://masque.configwireguard4.workers.dev/"
+        ];
+
+        // Helper function to clean PEM format keys
+        function pemBody(v = "") {
+            return String(v).replace(/-----(BEGIN|END)[^-]*-----/g, "").replace(/\s/g, "");
+        }
+
+        // Get next API index using localStorage for round-robin
+        function getNextAPIIndex() {
+            try {
+                const idx = parseInt(localStorage.getItem("masque_api_idx") || "0", 10) || 0;
+                return idx % MASQUE_APIS.length;
+            } catch (_) {
+                return 0;
+            }
+        }
+
+        function saveNextAPIIndex(i) {
+            try {
+                localStorage.setItem("masque_api_idx", String((i + 1) % MASQUE_APIS.length));
+            } catch (_) {}
+        }
+
+        // Fetch WARP MASQUE account from API pool
+        async function fetchWarpMasqueAccount() {
+            const startIdx = getNextAPIIndex();
+            const errors = [];
+
+            for (let step = 0; step < MASQUE_APIS.length; step++) {
+                const i = (startIdx + step) % MASQUE_APIS.length;
+                const apiUrl = MASQUE_APIS[i];
+                
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: "GET",
+                        credentials: "omit",
+                        referrerPolicy: "no-referrer",
+                        signal: AbortSignal.timeout(30000)
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}`);
+                    }
+
+                    const text = await response.text();
+                    let data;
+                    
+                    try {
+                        data = JSON.parse(text);
+                    } catch (e) {
+                        throw new Error("پاسخ JSON معتبر نیست");
+                    }
+
+                    if (data && data.success === false) {
+                        throw new Error(data.message || "API خطا داد");
+                    }
+
+                    // Validate required fields
+                    const requiredFields = ["private_key", "endpoint_pub_key", "ipv4"];
+                    const missing = requiredFields.filter(field => !data[field]);
+                    
+                    if (missing.length > 0) {
+                        throw new Error(`فیلدهای ضروری موجود نیست: ${missing.join(", ")}`);
+                    }
+
+                    // Save next API index for round-robin
+                    saveNextAPIIndex(i);
+
+                    // Extract account data
+                    return {
+                        privateKey: pemBody(data.private_key),
+                        publicKey: pemBody(data.endpoint_pub_key),
+                        ipv4: data.ipv4.replace(/\/\d+$/, ""),
+                        ipv6: data.ipv6 ? data.ipv6.replace(/\/\d+$/, "") : "",
+                        id: data.id || "n/a"
+                    };
+
+                } catch (error) {
+                    const apiName = `API${i + 1}`;
+                    errors.push(`${apiName}: ${error.message}`);
+                    
+                    // Wait before trying next API
+                    if (step < MASQUE_APIS.length - 1) {
+                        await new Promise(resolve => setTimeout(resolve, 1200));
+                    }
+                }
+            }
+
+            throw new Error(`تمام APIها ناموفق بودند: ${errors.join(" | ")}`);
+        }
+
+        const baseConfig = {
+            "remarks": "",
+            "log": {
+                "loglevel": "warning"
+            },
+            "dns": {
+                "servers": [
+                    {
+                        "address": "8.8.8.8",
+                        "domains": [
+                          "mas.v2masters.ru",
+                          "domain:ir"
+                        ],
+                        "skipFallback": true,
+                        "tag": "direct-dns"
+                    },
+                    "https://1.1.1.1/dns-query",
+                    "https://8.8.8.8/dns-query"
+                ],
+                "queryStrategy": "UseIPv4",
+                "disableCache": false,
+                "tag": "dns-module"
+            },
+            "inbounds": [
+                {
+                    "tag": "socks",
+                    "port": 10808,
+                    "listen": "127.0.0.1",
+                    "protocol": "mixed",
+                    "sniffing": {
+                        "enabled": true,
+                        "destOverride": [
+                            "http",
+                            "tls",
+                            "quic"
+                        ],
+                        "routeOnly": false
+                    },
+                    "settings": {
+                        "auth": "noauth",
+                        "udp": true
+                    }
+                }
+            ],
+            "outbounds": [
+                {
+                    "tag": "proxy",
+                    "protocol": "vless",
+                    "settings": {
+                        "vnext": [
+                            {
+                                "address": "104.18.32.45",
+                                "port": 443,
+                                "users": [
+                                    {
+                                        "id": "",
+                                        "encryption": "none"
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    "streamSettings": {
+                        "network": "ws",
+                        "security": "tls",
+                        "tlsSettings": {
+                            "serverName": "",
+                            "alpn": [
+                                "http/1.1"
+                            ],
+                            "fingerprint": "firefox"
+                        },
+                        "wsSettings": {
+                            "path": "/",
+                            "heartbeatPeriod": 15
+                        }
+                    },
+                    "sockopt": {
+                        "dialerProxy": "chain-proxy-1-zsx"
+                    }
+                },
+                {
+                    "protocol": "masque",
+                    "settings": {
+                        "address": "mas.v2masters.ru",
+                        "port": 443,
+                        "remoteDNS": [
+                            "1.1.1.1",
+                            "8.8.8.8"
+                        ]
+                    },
+                    "streamSettings": {
+                        "method": "masque",
+                        "masqueSettings": {
+                            "warp": {
+                                "privateKey": "",
+                                "publicKey": "",
+                                "address": []
+                            }
+                        },
+                        "security": "tls",
+                        "tlsSettings": {
+                            "serverName": "chatgpt.com",
+                            "alpn": [
+                                "h2"
+                            ]
+                        }
+                    },
+                    "tag": "chain-proxy-1-zsx"
+                },
+                {
+                    "tag": "direct",
+                    "protocol": "freedom",
+                    "streamSettings": {
+                        "sockopt": {
+                            "domainStrategy": "UseIPv4"
+                        }
+                    }
+                },
+                {
+                    "tag": "block",
+                    "protocol": "blackhole"
+                }
+            ],
+            "routing": {
+                "domainStrategy": "AsIs",
+                "rules": [
+                    {
+                        "type": "field",
+                        "inboundTag": [
+                          "direct-dns"
+                        ],
+                        "outboundTag": "direct"
+                    },
+                    {
+                        "type": "field",
+                        "inboundTag": [
+                            "dns-module"
+                        ],
+                        "outboundTag": "proxy"
+                    },
+                    {
+                        "type": "field",
+                        "inboundTag": [
+                            "socks"
+                        ],
+                        "port": 53,
+                        "outboundTag": "proxy"
+                    },
+                    {
+                        "type": "field",
+                        "network": "udp",
+                        "port": 443,
+                        "outboundTag": "block"
+                    },
+                    {
+                        "type": "field",
+                        "protocol": [
+                            "bittorrent"
+                        ],
+                        "outboundTag": "direct"
+                    },
+                    {
+                        "type": "field",
+                        "ip": [
+                            "127.0.0.0/8",
+                            "10.0.0.0/8",
+                            "172.16.0.0/12",
+                            "192.168.0.0/16",
+                            "169.254.0.0/16",
+                            "::1/128",
+                            "fc00::/7",
+                            "fe80::/10"
+                        ],
+                        "outboundTag": "direct"
+                    },
+                    {
+                        "type": "field",
+                        "domain": [
+                            "domain:ir",
+                            "full:localhost"
+                        ],
+                        "outboundTag": "direct"
+                    },
+                    {
+                        "type": "field",
+                        "network": "tcp,udp",
+                        "outboundTag": "proxy"
+                    }
+                ]
+            }
+        };
+
+        function decodeBase64Utf8(str) {
+            let normalized = str.replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
+            while (normalized.length % 4 !== 0) {
+                normalized += '=';
+            }
+            const binary = atob(normalized);
+            const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
+            return new TextDecoder('utf-8').decode(bytes);
+        }
+
+        function safeDecodeURI(str) {
+            try {
+                return decodeURIComponent(str);
+            } catch {
+                return str;
+            }
+        }
+
+        async function copyTextSafe(text) {
+            if (navigator.clipboard && window.isSecureContext) {
+                await navigator.clipboard.writeText(text);
+                return;
+            }
+            const tempArea = document.createElement('textarea');
+            tempArea.value = text;
+            tempArea.style.position = 'fixed';
+            tempArea.style.opacity = '0';
+            document.body.appendChild(tempArea);
+            tempArea.focus();
+            tempArea.select();
+            const ok = document.execCommand('copy');
+            document.body.removeChild(tempArea);
+            if (!ok) {
+                throw new Error('Copy command failed');
+            }
+        }
+
+        function showCopyFeedback(btn, successText, defaultBg) {
+            const originalText = btn.textContent;
+            btn.textContent = successText;
+            btn.style.backgroundColor = '#4caf50';
+            setTimeout(() => {
+                btn.textContent = originalText;
+                btn.style.backgroundColor = defaultBg;
+            }, 2000);
+        }
+
+        function isValidUUID(str) {
+            return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str);
+        }
+
+        const convertBtn = document.getElementById('convertBtn');
+        let lastGeneratedConfigStr = '';
+
+        convertBtn.addEventListener('click', async function() {
+            const inputStr = document.getElementById('configInput').value.trim();
+
+            if (!inputStr) {
+                alert('ابتدا لطفاً لینک کانفیگ خود را در کادر بالا وارد کنید.');
+                return;
+            }
+
+            let uuid = '';
+            let sni = '';
+            let wsHost = '';
+            let wsPath = '/';
+            let accountName = '';
+
+            // Parse the input config
+            try {
+                if (inputStr.toLowerCase().startsWith('vmess://')) {
+                    const base64Str = inputStr.substring(8);
+                    const decoded = decodeBase64Utf8(base64Str);
+                    const vmessObj = JSON.parse(decoded);
+
+                    uuid = (vmessObj.id || '').trim();
+                    wsHost = (vmessObj.host || '').trim();
+                    sni = (vmessObj.sni || vmessObj.host || vmessObj.add || '').trim();
+                    wsPath = (vmessObj.path || '/').trim() || '/';
+                    accountName = (vmessObj.ps || '').trim();
+                } else {
+                    const fakeUrlStr = inputStr.replace(/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//, 'http://');
+                    const url = new URL(fakeUrlStr);
+
+                    uuid = safeDecodeURI(url.username).trim();
+                    wsHost = (url.searchParams.get('host') || '').trim();
+                    sni = (url.searchParams.get('sni') || wsHost || url.hostname || '').trim();
+                    wsPath = (url.searchParams.get('path') || '/').trim() || '/';
+
+                    if (url.hash) {
+                        accountName = safeDecodeURI(url.hash.substring(1)).trim();
+                    }
+                }
+            } catch (e) {
+                const uuidMatch = inputStr.match(/:\/\/([^@\s]+)@/);
+                if (uuidMatch) uuid = safeDecodeURI(uuidMatch[1]).trim();
+
+                const sniMatch = inputStr.match(/[?&]sni=([^&#]+)/i);
+                if (sniMatch) sni = safeDecodeURI(sniMatch[1]).trim();
+
+                const hostMatch = inputStr.match(/[?&]host=([^&#]+)/i);
+                if (hostMatch) wsHost = safeDecodeURI(hostMatch[1]).trim();
+
+                const pathMatch = inputStr.match(/[?&]path=([^&#]+)/i);
+                if (pathMatch) wsPath = safeDecodeURI(pathMatch[1]).trim() || '/';
+
+                const nameMatch = inputStr.match(/#(.+)$/);
+                if (nameMatch) accountName = safeDecodeURI(nameMatch[1]).trim();
+
+                if (!sni) sni = wsHost;
+            }
+
+            if (!uuid || !isValidUUID(uuid)) {
+                alert('شناسه UUID معتبر در این کانفیگ یافت نشد! لطفاً یک لینک vless یا vmess معتبر وارد کنید.');
+                return;
+            }
+
+            if (!sni) {
+                alert('دامنه SNI یا Host در لینک کانفیگ یافت نشد.');
+                return;
+            }
+
+            if (!wsPath.startsWith('/')) {
+                wsPath = '/' + wsPath;
+            }
+
+            // Disable button and show loading
+            convertBtn.disabled = true;
+            convertBtn.textContent = 'در حال دریافت اکانت WARP MASQUE...';
+
+            // Create status box
+            const statusBox = document.createElement('div');
+            statusBox.className = 'status-box loading';
+            statusBox.textContent = '⏳ در حال دریافت اکانت WARP MASQUE جدید از سرور...';
+            convertBtn.parentNode.insertBefore(statusBox, convertBtn.nextSibling);
+
+            try {
+                // Fetch new WARP MASQUE account
+                const warpAccount = await fetchWarpMasqueAccount();
+
+                // Update status
+                statusBox.className = 'status-box success';
+                statusBox.textContent = `✓ اکانت WARP MASQUE با موفقیت دریافت شد (ID: ${warpAccount.id})`;
+
+                // Create config with new WARP account
+                const newConfig = JSON.parse(JSON.stringify(baseConfig));
+                newConfig.remarks = accountName ? `${accountName} اصلاح شده` : 'کانفیگ اصلاح شده';
+                newConfig.outbounds[0].settings.vnext[0].users[0].id = uuid;
+                newConfig.outbounds[0].streamSettings.tlsSettings.serverName = sni;
+                newConfig.outbounds[0].streamSettings.wsSettings.path = wsPath;
+
+                if (wsHost) {
+                    newConfig.outbounds[0].streamSettings.wsSettings.host = wsHost;
+                }
+
+                // Update WARP MASQUE outbound with new account
+                const masqueOutbound = newConfig.outbounds.find(o => o.tag === "chain-proxy-1-zsx");
+                if (masqueOutbound) {
+                    masqueOutbound.streamSettings.masqueSettings.warp.privateKey = warpAccount.privateKey;
+                    masqueOutbound.streamSettings.masqueSettings.warp.publicKey = warpAccount.publicKey;
+                    
+                    // Set addresses
+                    const addresses = [`${warpAccount.ipv4}/32`];
+                    if (warpAccount.ipv6) {
+                        addresses.push(`${warpAccount.ipv6}/128`);
+                    }
+                    masqueOutbound.streamSettings.masqueSettings.warp.address = addresses;
+                }
+
+                lastGeneratedConfigStr = JSON.stringify(newConfig, null, 2);
+                const outputElem = document.getElementById('jsonOutput');
+                outputElem.value = lastGeneratedConfigStr;
+                document.getElementById('outputContainer').style.display = 'block';
+
+            } catch (error) {
+                console.error('Error fetching WARP MASQUE account:', error);
+                statusBox.className = 'status-box error';
+                statusBox.textContent = `✗ خطا در دریافت اکانت WARP: ${error.message}`;
+                
+                // Create config anyway without WARP update
+                alert('خطا در دریافت اکانت WARP MASQUE. کانفیگ بدون به‌روزرسانی WARP ساخته شد.');
+                
+                const newConfig = JSON.parse(JSON.stringify(baseConfig));
+                newConfig.remarks = accountName ? `${accountName} اصلاح شده` : 'کانفیگ اصلاح شده';
+                newConfig.outbounds[0].settings.vnext[0].users[0].id = uuid;
+                newConfig.outbounds[0].streamSettings.tlsSettings.serverName = sni;
+                newConfig.outbounds[0].streamSettings.wsSettings.path = wsPath;
+
+                if (wsHost) {
+                    newConfig.outbounds[0].streamSettings.wsSettings.host = wsHost;
+                }
+
+                lastGeneratedConfigStr = JSON.stringify(newConfig, null, 2);
+                const outputElem = document.getElementById('jsonOutput');
+                outputElem.value = lastGeneratedConfigStr;
+                document.getElementById('outputContainer').style.display = 'block';
+
+            } finally {
+                convertBtn.disabled = false;
+                convertBtn.textContent = 'تبدیل اکانت';
+                
+                // Remove status box after 5 seconds
+                setTimeout(() => {
+                    if (statusBox.parentNode) {
+                        statusBox.parentNode.removeChild(statusBox);
+                    }
+                }, 5000);
+            }
+        });
+
+        document.getElementById('copyBtn').addEventListener('click', async function() {
+            const outputElem = document.getElementById('jsonOutput');
+            if (!outputElem.value) return;
+            try {
+                await copyTextSafe(outputElem.value);
+                showCopyFeedback(this, 'محتوای کانفیگ کپی شد! ✔', 'var(--success-color)');
+            } catch (err) {
+                alert('خطا در کپی کردن: ' + err.message);
+            }
+        });
+    </script>
+</body>
+</html>
