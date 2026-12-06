@@ -151,20 +151,20 @@
 <body>
 
     <div class="container">
-        <h1>تبدیل لینک V2Ray به V2ray+Masque</h1>
+        <h1>Convert V2Ray link to V2Ray+Masque</h1>
 
         <div>
-            <label class="label-title" for="configInput">لینک کانفیگ خود را وارد کنید (vless ws / vmess):</label>
-            <textarea id="configInput" placeholder="لینک کانفیگ خود را اینجا جای‌گذاری کنید..."></textarea>
+            <label class="label-title" for="configInput">Enter your config link (VLESS WS / VMess):</label>
+            <textarea id="configInput" placeholder="Paste your config link here..."></textarea>
         </div>
 
-        <button id="convertBtn">تبدیل اکانت</button>
+        <button id="convertBtn">Convert Config</button>
 
         <div class="output-section" id="outputContainer">
-            <label class="label-title" for="jsonOutput">خروجی JSON (config.json):</label>
+            <label class="label-title" for="jsonOutput">JSON Output (config.json):</label>
             <textarea id="jsonOutput" readonly></textarea>
             <div class="btn-group">
-                <button id="copyBtn">کپی کانفیگ</button>
+                <button id="copyBtn">Copy Config</button>
             </div>
         </div>
     </div>
@@ -226,11 +226,11 @@
                     try {
                         data = JSON.parse(text);
                     } catch (e) {
-                        throw new Error("پاسخ JSON معتبر نیست");
+                        throw new Error("The JSON response is not valid.");
                     }
 
                     if (data && data.success === false) {
-                        throw new Error(data.message || "API خطا داد");
+                        throw new Error(data.message || "The API returned an error.");
                     }
 
                     // Validate required fields
@@ -238,7 +238,7 @@
                     const missing = requiredFields.filter(field => !data[field]);
                     
                     if (missing.length > 0) {
-                        throw new Error(`فیلدهای ضروری موجود نیست: ${missing.join(", ")}`);
+                        throw new Error(`Required fields are missing: ${missing.join(", ")}`);
                     }
 
                     // Save next API index for round-robin
@@ -264,7 +264,7 @@
                 }
             }
 
-            throw new Error(`تمام APIها ناموفق بودند: ${errors.join(" | ")}`);
+            throw new Error(`All APIs failed: ${errors.join(" | ")}`);
         }
 
         const baseConfig = {
@@ -519,7 +519,7 @@
             const inputStr = document.getElementById('configInput').value.trim();
 
             if (!inputStr) {
-                alert('ابتدا لطفاً لینک کانفیگ خود را در کادر بالا وارد کنید.');
+                alert('First, please enter your config link in the box above.');
                 return;
             }
 
@@ -574,12 +574,12 @@
             }
 
             if (!uuid || !isValidUUID(uuid)) {
-                alert('شناسه UUID معتبر در این کانفیگ یافت نشد! لطفاً یک لینک vless یا vmess معتبر وارد کنید.');
+                alert('No valid UUID found in this config! Please enter a valid VLESS or VMess link.');
                 return;
             }
 
             if (!sni) {
-                alert('دامنه SNI یا Host در لینک کانفیگ یافت نشد.');
+                alert('The SNI or Host domain was not found in the configuration link.');
                 return;
             }
 
@@ -589,12 +589,12 @@
 
             // Disable button and show loading
             convertBtn.disabled = true;
-            convertBtn.textContent = 'در حال دریافت اکانت WARP MASQUE...';
+            convertBtn.textContent = 'Retrieving WARP MASQUE account...';
 
             // Create status box
             const statusBox = document.createElement('div');
             statusBox.className = 'status-box loading';
-            statusBox.textContent = '⏳ در حال دریافت اکانت WARP MASQUE جدید از سرور...';
+            statusBox.textContent = '⏳ Retrieving a new WARP MASQUE account from the server...';
             convertBtn.parentNode.insertBefore(statusBox, convertBtn.nextSibling);
 
             try {
@@ -603,11 +603,11 @@
 
                 // Update status
                 statusBox.className = 'status-box success';
-                statusBox.textContent = `✓ اکانت WARP MASQUE با موفقیت دریافت شد (ID: ${warpAccount.id})`;
+                statusBox.textContent = `✓ WARP MASQUE account successfully received (ID: ${warpAccount.id})`;
 
                 // Create config with new WARP account
                 const newConfig = JSON.parse(JSON.stringify(baseConfig));
-                newConfig.remarks = accountName ? `${accountName} اصلاح شده` : 'کانفیگ اصلاح شده';
+                newConfig.remarks = accountName ? `${accountName} Converted` : 'Converted config';
                 newConfig.outbounds[0].settings.vnext[0].users[0].id = uuid;
                 newConfig.outbounds[0].streamSettings.tlsSettings.serverName = sni;
                 newConfig.outbounds[0].streamSettings.wsSettings.path = wsPath;
@@ -638,13 +638,13 @@
             } catch (error) {
                 console.error('Error fetching WARP MASQUE account:', error);
                 statusBox.className = 'status-box error';
-                statusBox.textContent = `✗ خطا در دریافت اکانت WARP: ${error.message}`;
+                statusBox.textContent = `✗ Error retrieving WARP account: ${error.message}`;
                 
                 // Create config anyway without WARP update
-                alert('خطا در دریافت اکانت WARP MASQUE. کانفیگ بدون به‌روزرسانی WARP ساخته شد.');
+                alert('Error retrieving WARP MASQUE account. The configuration was created without a WARP update.');
                 
                 const newConfig = JSON.parse(JSON.stringify(baseConfig));
-                newConfig.remarks = accountName ? `${accountName} اصلاح شده` : 'کانفیگ اصلاح شده';
+                newConfig.remarks = accountName ? `${accountName} Converted config` : 'Converted config';
                 newConfig.outbounds[0].settings.vnext[0].users[0].id = uuid;
                 newConfig.outbounds[0].streamSettings.tlsSettings.serverName = sni;
                 newConfig.outbounds[0].streamSettings.wsSettings.path = wsPath;
@@ -660,7 +660,7 @@
 
             } finally {
                 convertBtn.disabled = false;
-                convertBtn.textContent = 'تبدیل اکانت';
+                convertBtn.textContent = 'Config Conversion';
                 
                 // Remove status box after 5 seconds
                 setTimeout(() => {
@@ -676,9 +676,9 @@
             if (!outputElem.value) return;
             try {
                 await copyTextSafe(outputElem.value);
-                showCopyFeedback(this, 'محتوای کانفیگ کپی شد! ✔', 'var(--success-color)');
+                showCopyFeedback(this, 'Config copied! ✔', 'var(--success-color)');
             } catch (err) {
-                alert('خطا در کپی کردن: ' + err.message);
+                alert('Error copying: ' + err.message);
             }
         });
     </script>
