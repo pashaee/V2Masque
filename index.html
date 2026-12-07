@@ -452,7 +452,7 @@
         servers: [
           {
             address: "8.8.8.8",
-            domains: [MASQUE_HOST, "domain:ir", "geosite:category-ir"],
+            domains: [MASQUE_HOST, "domain:ir"],
             skipFallback: true,
             tag: "direct-dns"
           },
@@ -486,9 +486,8 @@
           { type: "field", inboundTag: ["socks"], port: 53, outboundTag: "proxy" },
 
           // 2) Local / Iranian / torrent traffic leaves the tunnel.
-          { type: "field", domain: ["full:localhost", "domain:ir", "geosite:category-ir"],
+          { type: "field", domain: ["full:localhost", "domain:ir"],
             outboundTag: "direct" },
-          { type: "field", ip: ["geoip:private", "geoip:ir"], outboundTag: "direct" },
           { type: "field", protocol: ["bittorrent"], outboundTag: "direct" },
 
           // 3) Block QUIC only for what is left (forces TCP through the chain).
